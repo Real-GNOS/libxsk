@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0
+// Modified by Yinyuan34513. See NOTICE for full attribution.
+
+// Internal wiring between the XSKKPI dispatcher and its handler groups.
+
+#pragma once
+
+#include "xskkpi/xskkpi.h"
+
+namespace xskkpi {
+namespace detail {
+
+// Each group answers for a slice of the 7381..7523 range and returns -ENOSYS
+// (as a uint64_t) for numbers it does not own, so the dispatcher can decide
+// whether the call was handled or merely swallowed.
+uint64_t console_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                      uint64_t a6);
+uint64_t fs_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                 uint64_t a6);
+uint64_t proc_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                   uint64_t a6);
+uint64_t sys_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                  uint64_t a6);
+uint64_t notify_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                     uint64_t a6);
+// Drains queued notification action clicks and calls XApiNotifyPrcor.
+void notify_pump();
+uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                  uint64_t a6);
+
+uint64_t enosys();
+
+// "-errno", spelled the way every XJ380 userspace caller already expects it.
+inline uint64_t fail(int err) { return (uint64_t)(int64_t)(-err); }
+
+// XJ380 colours are 0x00RRGGBB; XJGUI stores 0xAABBGGRR in memory on
+// little-endian hosts. Everything XSKKPI draws goes through this.
+uint32_t from_rgb(uint32_t rgb);
+
+// True when the raw 32-bit colour already carries an alpha byte the caller
+// meant to use (0xAARRGGBB with A != 0).
+uint32_t color_arg(uint64_t v);
+
+}  // namespace detail
+}  // namespace xskkpi

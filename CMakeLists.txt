@@ -1,0 +1,97 @@
+# libxsk — the XJ380 xapi_* application API on Linux syscalls.
+#
+# Standalone build:
+#   cmake -S . -B build -DXSK_XJGUI_DIR=/path/to/OpenGlass
+#   cmake --build build -j8
+#
+# As a subproject: add_subdirectory(libxsk) and link `xsk`, or install it and
+# use pkg-config ("xsk").
+
+cmake_minimum_required(VERSION 3.16)
+project(xsk VERSION 1.0.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+option(XSK_BUILD_TESTS "Build the libxsk self-tests" ON)
+option(XSK_BUILD_DEMOS "Build the libxsk demo application" ON)
+set(XSK_XJGUI_DIR "" CACHE PATH "XJGUI source tree (OpenGlass) to build against")
+set(XSK_XJ380_DIR "" CACHE PATH "XJ380 source tree, to build its demos unmodified")
+
+# --- dependency: XJGUI -------------------------------------------------------
+# libxsk needs a window system; XJGUI is the one this API was designed against.
+if(NOT TARGET xjgui)
+    find_package(xjgui QUIET CONFIG)
+endif()
+
+if(NOT TARGET xjgui AND XSK_XJGUI_DIR)
+    set(XJGUI_BACKEND x11 CACHE STRING "" FORCE)
+    set(XJGUI_BUILD_APPS OFF CACHE BOOL "" FORCE)
+    set(XJGUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(XJGUI_BUILD_XSKKPI OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${XSK_XJGUI_DIR} ${CMAKE_CURRENT_BINARY_DIR}/_xjgui)
+endif()
+
+if(NOT TARGET xjgui)
+    find_library(XJGUI_LIBRARY NAMES xjgui)
+    find_path(XJGUI_INCLUDE_DIR NAMES xjgui/xjgui.h)
+    if(XJGUI_LIBRARY AND XJGUI_INCLUDE_DIR)
+        add_library(xjgui UNKNOWN IMPORTED)
+        set_target_properties(xjgui PROPERTIES
+            IMPORTED_LOCATION ${XJGUI_LIBRARY}
+            INTERFACE_INCLUDE_DIRECTORIES ${XJGUI_INCLUDE_DIR})
+    endif()
+endif()
+
+if(NOT TARGET xjgui)
+    message(FATAL_ERROR
+        "libxsk needs XJGUI. Pass -DXSK_XJGUI_DIR=/path/to/OpenGlass, install "
+        "XJGUI so find_package(xjgui) succeeds, or add libxsk as a subdirectory "
+        "of a project that already has the xjgui target.")
+endif()
+
+# --- the library -------------------------------------------------------------
+add_library(xsk STATIC
+    src/xskkpi.cpp
+    src/console.cpp
+    src/fs.cpp
+    src/proc.cpp
+    src/sys.cpp
+    src/gui.cpp
+    src/notify.cpp
+    src/xapi_c.cpp
+    src/x3.cpp)
+target_include_directories(xsk PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>)
+target_link_libraries(xsk PUBLIC xjgui)
+target_compile_features(xsk PUBLIC cxx_std_17)
+
+include(GNUInstallDirs)
+install(TARGETS xsk ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+# pkg-config: static archives mean the consumer must also link XJGUI's own
+# window-system libraries, so they are published here rather than left implicit.
+set(XSK_PC_SYSTEM_LIBS "")
+if(XJGUI_BACKEND STREQUAL "x11")
+    foreach(lib ${X11_LIBRARIES})
+        string(APPEND XSK_PC_SYSTEM_LIBS " ${lib}")
+    endforeach()
+endif()
+configure_file(cmake/xsk.pc.in ${CMAKE_CURRENT_BINARY_DIR}/xsk.pc @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/xsk.pc
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+
+# --- the helper an XJ380 application's build calls --------------------------
+include(cmake/xsk_add_app.cmake)
+
+if(XSK_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+if(XSK_BUILD_DEMOS)
+    add_subdirectory(apps)
+endif()

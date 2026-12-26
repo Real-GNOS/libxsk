@@ -1,0 +1,16 @@
+libxsk
+Copyright 2026 Real-GNOS contributors
+Copyright 2026 Yinyuan34513
+
+This product includes software derived from:
+
+  XJ380 (XINGJI Interactive Software), Apache-2.0
+    - the xapi_* ABI: syscall numbers, argument order, message constants,
+      notification and text-input-box structures, and the client-programming
+      header names this library strives to keep source-compatible.
+
+  XJGUI / OpenGlass (Real-GNOS), Apache-2.0
+    - the window system this API is implemented on (canvas, fonts, events).
+
+The xapi_* implementation itself (the Linux syscall translation, the XJGUI
+window backend, notify-send delivery, and the X3 helper tier) is original work.

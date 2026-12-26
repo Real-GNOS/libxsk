@@ -1,0 +1,10 @@
+prefix=${pcfiledir}/../..
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: xsk
+Description: XJ380 xapi_* application API on Linux syscalls (XSKKPI)
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lxsk -lxjgui@XSK_PC_SYSTEM_LIBS@
+Cflags: -I${includedir}
