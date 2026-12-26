@@ -104,6 +104,18 @@ DISPLAY=:0 ./build/apps/xj380/xj380-calendar
 DISPLAY=:0 ./build/apps/xj380/xj380-taskmgr
 ```
 
+### Build and install
+
+```sh
+make                 # configure once, then build
+make install         # ~/.local (PREFIX=... to change)
+make test
+```
+
+`make`/`make install` are thin wrappers over CMake; `cmake --install build` is
+equivalent. Installing the toolkit with `-DXSK_DIR=…libxsk` installs `libxjgui.a`,
+`libxsk.a` and both `.pc` files together.
+
 ### Linking by hand
 
 `libxsk.a` is the ABI layer; the pixels come from `libxjgui.a`, and both are

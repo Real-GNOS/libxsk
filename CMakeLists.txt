@@ -71,9 +71,16 @@ add_library(xsk STATIC
 # XJ380's own faces keep a ported layout's pixel dimensions (text is drawn at
 # 2x the logical size). CJK falls back to the companion face.
 if(XSK_XJ380_DIR AND EXISTS ${XSK_XJ380_DIR}/font/ttf/XJ380F.ttf)
+    # XJ380 splits its four text roles across four faces; using one for all of
+    # them shifts every fixed-position label (taskmgr's table header is the
+    # clearest case, its "CPU%" column runs off the window edge).
+    set(XSK_FONT_DIR ${XSK_XJ380_DIR}/font/ttf)
     target_compile_definitions(xsk PRIVATE
-        XSK_TTF_DEFAULT="${XSK_XJ380_DIR}/font/ttf/XJ380F.ttf"
-        XSK_TTF_FALLBACK_DEFAULT="${XSK_XJ380_DIR}/font/ttf/XJ380C.ttf")
+        XSK_TTF_DEFAULT="${XSK_FONT_DIR}/XJ380F.ttf"
+        XSK_TTF_FALLBACK_DEFAULT="${XSK_FONT_DIR}/XJ380C.ttf"
+        XSK_TTF_MONO_DEFAULT="${XSK_FONT_DIR}/XJ380C.ttf"
+        XSK_TTF_LIGHT_DEFAULT="${XSK_FONT_DIR}/XJ380L.ttf"
+        XSK_TTF_BOLD_DEFAULT="${XSK_FONT_DIR}/XJ380B.ttf")
 endif()
 if(XSK_XJ380_DIR AND IS_DIRECTORY ${XSK_XJ380_DIR}/translations)
     target_compile_definitions(xsk PRIVATE

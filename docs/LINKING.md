@@ -107,6 +107,40 @@ Two traps worth knowing:
   `-DXSK_DIR=…` installs `libxjgui.a`, `xjgui.pc` and `libxsk.a` together, which
   is what makes `$(pkg-config --libs xsk)` the one correct line.
 
+## Failure 4: `没有规则可制作目标"install"`
+
+```
+$ make install
+make: *** 没有规则可制作目标“install”。 停止。
+```
+
+There is no Makefile at the repository root; CMake wrote one inside `build/`.
+`make install` in the checkout therefore has nothing to do, and `sudo` does not
+change that.
+
+Use one of:
+
+```sh
+cmake --install build --prefix ~/.local     # what the generator actually wants
+make -C build install                        # same thing, via the build tree
+```
+
+Both repositories also ship a thin root `Makefile` now, so the intuitive form
+works:
+
+```sh
+make                                        # configure (once) + build
+make install                                # -> ~/.local
+make install PREFIX=/usr/local
+make CMAKE_FLAGS="-DXSK_DIR=$PWD/libxsk"    # configure options, used once
+```
+
+Installing the toolkit with the layer attached installs all four halves in one
+step: `libxjgui.a`, `libxsk.a`, `xjgui.pc` and `xsk.pc`. After that,
+`pkg-config --libs xsk` is the only link line you need, and it keeps working when
+the prefix moves because both `.pc` files compute their prefix from
+`${pcfiledir}`.
+
 ## The warning is not an error
 
 ```

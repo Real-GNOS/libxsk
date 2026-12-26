@@ -20,6 +20,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <unistd.h>
 
 #include "libsys.h"
@@ -31,41 +32,183 @@ namespace xskkpi {
 namespace detail {
 namespace {
 
-// The UI face. XJ380 draws everything with its own TrueType faces at
-// pixels = size * 2 (font/ttf/ttf.cpp), so a ported layout only keeps its pixel
-// dimensions if a scalable face is used; the bundled bitmap face is the last
-// resort. XJ380 ships XJ380F.ttf (UI) and XJ380C.ttf (CJK companion), and this
-// host may have its own, so the lookup is: $XSK_TTF, the build-time tree, then
-// common system paths.
+// XJ380 draws with TrueType faces at pixels = size * 2 (font/ttf/ttf.cpp), and
+// assigns each of its four roles to a different face:
+//
+//     XTEXT_FONT_UI     XJ380F.ttf   Source Han Sans CN Normal
+//     XTEXT_FONT_MONO   XJ380C.ttf   the cell-quantized terminal/table face
+//     XTEXT_FONT_LIGHT  XJ380L.ttf
+//     XTEXT_FONT_BOLD   XJ380B.ttf
+//
+// Porting all four matters beyond looks: taskmgr places "CPU%" at a fixed x and
+// the table columns on a cell grid, so drawing the mono role with a proportional
+// face pushes labels past the window edge. The bundled bitmap face is the last
+// resort — it ignores `size` and has no CJK.
 bool readable(const char* p) { return p && *p && ::access(p, R_OK) == 0; }
 
-const xjgui::Font* load_ui_font() {
-    if (const char* env = std::getenv("XSK_TTF"); readable(env))
-        if (xjgui::Font* f = xjgui::load_ttf_font(env, std::getenv("XSK_TTF_FALLBACK")))
-            return f;
+struct Face {
+    const xjgui::Font* font = nullptr;
+    bool mono = false;
+};
+
+const xjgui::Font* load_path(const char* path, const char* fallback) {
+    if (!readable(path)) return nullptr;
+    return xjgui::load_ttf_font(path, readable(fallback) ? fallback : nullptr);
+}
+
+const xjgui::Font* first_readable(const char* const* paths, int count, const char* fallback) {
+    for (int i = 0; i < count; ++i)
+        if (const xjgui::Font* f = load_path(paths[i], fallback)) return f;
+    return nullptr;
+}
+
+Face load_face(uint32_t role) {
+    const char* env = std::getenv("XSK_TTF");
+    const char* env_mono = std::getenv("XSK_TTF_MONO");
+    Face face;
+
 #ifdef XSK_TTF_DEFAULT
-    if (readable(XSK_TTF_DEFAULT)) {
-        const char* fallback =
-#ifdef XSK_TTF_FALLBACK_DEFAULT
-            XSK_TTF_FALLBACK_DEFAULT;
+    const char* kUiDefault = XSK_TTF_DEFAULT;
 #else
-            nullptr;
+    const char* kUiDefault = nullptr;
 #endif
-        if (xjgui::Font* f = xjgui::load_ttf_font(XSK_TTF_DEFAULT, fallback)) return f;
+#ifdef XSK_TTF_FALLBACK_DEFAULT
+    const char* kFallbackDefault = XSK_TTF_FALLBACK_DEFAULT;
+#else
+    const char* kFallbackDefault = nullptr;
+#endif
+#ifdef XSK_TTF_MONO_DEFAULT
+    const char* kMonoDefault = XSK_TTF_MONO_DEFAULT;
+#else
+    const char* kMonoDefault = nullptr;
+#endif
+#ifdef XSK_TTF_LIGHT_DEFAULT
+    const char* kLightDefault = XSK_TTF_LIGHT_DEFAULT;
+#else
+    const char* kLightDefault = nullptr;
+#endif
+#ifdef XSK_TTF_BOLD_DEFAULT
+    const char* kTextBoldDefault = XSK_TTF_BOLD_DEFAULT;
+#else
+    const char* kTextBoldDefault = nullptr;
+#endif
+
+    // The mono role keeps its cell widths even when a glyph has to come from the
+    // UI face, so its fallback is always the UI face, never the other way round.
+    const char* ui_path = readable(env) ? env : kUiDefault;
+    const xjgui::Font* ui =
+        load_path(ui_path, kFallbackDefault) ?: first_readable(
+            (const char* const[]){"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                                  "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+                                  "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+                                  "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+                                  "/usr/share/fonts/truetype/arphic/uming.ttc",
+                                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"},
+            6, nullptr);
+    if (!ui) ui = xjgui::default_font();
+
+    switch (role) {
+        case XTEXT_FONT_MONO: {
+            const char* path = readable(env_mono) ? env_mono : kMonoDefault;
+            const xjgui::Font* mono =
+                load_path(path, nullptr) ?: first_readable(
+                    (const char* const[]){"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+                                          "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                                          "/usr/share/fonts/opentype/noto/NotoSansMono-Regular.ttf"},
+                    3, nullptr);
+            face.font = mono ? mono : ui;
+            face.mono = mono != nullptr;
+            return face;
+        }
+        case XTEXT_FONT_LIGHT: face.font = load_path(kLightDefault, kFallbackDefault); break;
+        case XTEXT_FONT_BOLD: face.font = load_path(kTextBoldDefault, kFallbackDefault); break;
+        default: break;
     }
-#endif
-    static const char* const kCandidates[] = {
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-        "/usr/share/fonts/truetype/arphic/uming.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    };
-    for (const char* path : kCandidates)
-        if (readable(path))
-            if (xjgui::Font* f = xjgui::load_ttf_font(path)) return f;
-    return xjgui::default_font();
+    if (!face.font) face.font = ui;
+    return face;
+}
+
+bool wide_scalar(uint32_t cp) {
+    return (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+           (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+           (cp >= 0xFF01 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) ||
+           (cp >= 0x20000 && cp <= 0x3FFFD);
+}
+
+uint32_t next_scalar(const char** cursor) {
+    const unsigned char* p = (const unsigned char*)*cursor;
+    uint32_t cp;
+    int used;
+    if (p[0] < 0x80) { cp = p[0]; used = 1; }
+    else if ((p[0] & 0xE0) == 0xC0) { cp = ((p[0] & 0x1F) << 6) | (p[1] & 0x3F); used = 2; }
+    else if ((p[0] & 0xF0) == 0xE0) {
+        cp = ((p[0] & 0x0F) << 12) | ((p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+        used = 3;
+    } else if ((p[0] & 0xF8) == 0xF0) {
+        cp = ((p[0] & 0x07) << 18) | ((p[1] & 0x3F) << 12) | ((p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+        used = 4;
+    } else { cp = '?'; used = 1; }
+    *cursor += used;
+    return cp;
+}
+
+// Cell width of the mono face: XJ380 calibrates it from '0' and draws every
+// narrow scalar into one cell and every wide (CJK) scalar into two.
+int mono_cell(const Face& face, int size) {
+    int cell = face.font->char_width('0', size);
+    return cell > 0 ? cell : (size > 0 ? size : 8);
+}
+
+int run_advance(const Face& face, const char* text, int size) {
+    if (!text) return 0;
+    if (!face.mono) return face.font->measure(text, size);
+    const int cell = mono_cell(face, size);
+    int pen = 0;
+    const char* p = text;
+    while (*p) {
+        uint32_t cp = next_scalar(&p);
+        if (cp == '\n') continue;  // a newline is the caller's business
+        int glyph = face.font->char_width(cp, size);
+        if (glyph == 0) continue;  // combining mark: zero advance
+        pen += wide_scalar(cp) ? cell * 2 : cell;
+    }
+    return pen;
+}
+
+int run_draw(const Face& face, xjgui::Pixmap& dst, int x, int y, const char* text, uint32_t color,
+             int size) {
+    if (!text) return x;
+    if (!face.mono) {
+        face.font->render_text(dst, x, y, text, color, size);
+        return x + face.font->measure(text, size);
+    }
+    const int cell = mono_cell(face, size);
+    int pen = x;
+    const char* p = text;
+    while (*p) {
+        uint32_t cp = next_scalar(&p);
+        if (cp == '\n') continue;
+        if (face.font->char_width(cp, size) == 0) {
+            face.font->render(dst, pen, y, cp, color, size);
+            continue;
+        }
+        face.font->render(dst, pen, y, cp, color, size);
+        pen += wide_scalar(cp) ? cell * 2 : cell;
+    }
+    return pen;
+}
+
+// One face per role, loaded on first use. Cache lives here so the inline
+// helpers below can ask for a role without an external declaration.
+Face resolve_face(uint32_t role) {
+    static Face faces[5];
+    static bool loaded[5] = {false};
+    const uint32_t id = role < 5 ? role : XTEXT_FONT_UI;
+    if (!loaded[id]) {
+        faces[id] = load_face(id);
+        loaded[id] = true;
+    }
+    return faces[id];
 }
 
 int utf8_count(const char* s) {
@@ -76,16 +219,21 @@ int utf8_count(const char* s) {
 }
 
 // Byte offset -> pixels, snapped down to a UTF-8 boundary like XJ380 does.
-int caret_x(const char* text, uint32_t byte_offset, int size) {
+int caret_x(const Face& face, const char* text, uint32_t byte_offset, int size) {
     if (!text) return 0;
     size_t len = std::strlen(text);
     if (byte_offset > len) byte_offset = (uint32_t)len;
     while (byte_offset > 0 && ((unsigned char)text[byte_offset] & 0xC0) == 0x80) --byte_offset;
-    return ui_font()->measure(text, size, (int)byte_offset);
+    std::string prefix(text, byte_offset);
+    return run_advance(face, prefix.c_str(), size);
 }
 
+// Metrics for the role the caller asked for. Reference bounds are baseline
+// relative, ink bounds follow the selected anchor, and advance is the logical pen
+// movement measured by exactly the routine that draws.
 void fill_metrics(const XTextStyle& style, const char* text, XTextMetrics* m) {
-    const xjgui::Font* f = ui_font();
+    const Face face = resolve_face(style.font);
+    const xjgui::Font* f = face.font;
     const int line_height = f->height((int)style.size) > 0 ? f->height((int)style.size) : 16;
     const int ascent = line_height - line_height / 4;
     const int descent = line_height - ascent;
@@ -99,9 +247,10 @@ void fill_metrics(const XTextStyle& style, const char* text, XTextMetrics* m) {
     m->reference_top = -ascent;
     m->reference_bottom = descent;
     m->x_height = ascent;
-    m->ch_width = f->char_width('0', (int)style.size);
+    const int zero = f->char_width('0', (int)style.size);
+    m->ch_width = face.mono ? mono_cell(face, (int)style.size) : (zero > 0 ? zero : (int)style.size);
     if (text) {
-        m->advance_x = f->measure(text, (int)style.size);
+        m->advance_x = run_advance(face, text, (int)style.size);
         m->glyphs = (uint32_t)utf8_count(text);
     }
     m->ink_left = 0;
@@ -117,7 +266,7 @@ void fill_metrics(const XTextStyle& style, const char* text, XTextMetrics* m) {
 // shows up as hollow, greyed strokes on light backgrounds.
 void draw_clipped(xjgui::Pixmap& canvas, int x, int y, const char* text, uint32_t color,
                   const XTextRequest& req) {
-    const xjgui::Font* f = ui_font();
+    const Face face = resolve_face(req.style.font);
     int cx = req.clip_x, cy = req.clip_y;
     int cw = req.clip_width, ch = req.clip_height;
     if (cw <= 0 || ch <= 0) return;
@@ -131,17 +280,14 @@ void draw_clipped(xjgui::Pixmap& canvas, int x, int y, const char* text, uint32_
     const int bpp = canvas.bpp();
     for (int row = 0; row < ch; ++row)
         std::memcpy(scratch.row(row), canvas.row(cy + row) + (size_t)cx * bpp, (size_t)cw * bpp);
-    f->render_text(scratch, x - cx, y - cy, text, color, (int)req.style.size);
+    run_draw(face, scratch, x - cx, y - cy, text, color, (int)req.style.size);
     for (int row = 0; row < ch; ++row)
         std::memcpy(canvas.row(cy + row) + (size_t)cx * bpp, scratch.row(row), (size_t)cw * bpp);
 }
 
 }  // namespace
 
-const xjgui::Font* ui_font() {
-    static const xjgui::Font* font = load_ui_font();
-    return font;
-}
+const xjgui::Font* ui_font() { return resolve_face(XTEXT_FONT_UI).font; }
 
 uint64_t text_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t, uint64_t, uint64_t,
                    uint64_t) {
@@ -163,7 +309,8 @@ uint64_t text_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t, uint64_t, uin
         case XTEXT_CARET: {
             if (!out || !text) return fail(EINVAL);
             fill_metrics(req->style, text, out);
-            out->advance_x = caret_x(text, req->byte_offset, (int)req->style.size);
+            out->advance_x = caret_x(resolve_face(req->style.font), text, req->byte_offset,
+                                     (int)req->style.size);
             return 0;
         }
         case XTEXT_DRAW: {
@@ -181,7 +328,8 @@ uint64_t text_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t, uint64_t, uin
             if ((req->flags & XTEXT_CLIP) && req->clip_width > 0 && req->clip_height > 0)
                 draw_clipped(*canvas, x, y, text, color, *req);
             else
-                ui_font()->render_text(*canvas, x, y, text, color, (int)req->style.size);
+                run_draw(resolve_face(req->style.font), *canvas, x, y, text, color,
+                         (int)req->style.size);
             if (out) {
                 m.ink_left += x;
                 m.ink_right += x;
