@@ -71,6 +71,42 @@ g++ taskmgr.o -o taskmgr $(pkg-config --libs xsk)
 `xsk.pc` deliberately says `Requires: xjgui` and lists nothing about X11 itself:
 one file owns the toolkit's system dependencies, and the other owns the layer.
 
+## Failure 3: `找不到 -lxjgui` / `cannot find -lxjgui`
+
+```
+/usr/bin/ld: 找不到 -lxjgui: 没有那个文件或目录
+```
+
+`-l` does not search the build tree. `libxjgui.a` is written to the toolkit's
+build directory and is *not* installed by a plain `make`, while `libxsk.a` often
+already is (a previous `install`, or a distribution package), which makes the
+error look asymmetric: `-lxsk` resolves and `-lxjgui` does not.
+
+Add both search paths, most specific first:
+
+```sh
+clang++ -std=c++17 -O2 \
+    -I ~/OpenGlass/libxsk/include -I ~/OpenGlass/include \
+    /persistent/home/yin/XJ380/user/taskmgr/taskmgr.cpp -o taskmgr \
+    -L ~/OpenGlass/libxsk/build -L ~/OpenGlass/build \
+    -lxsk -lxjgui -lX11 -lXext
+```
+
+`-lxjgui -lX11 -lXext` and the X11 headers come from the toolkit checkout; only
+`libxsk/include` is the layer's own.
+
+Two traps worth knowing:
+
+* **A stale install shadows a fresh build.** Link order inside `-L` decides which
+  archive wins, but if the old copy sits in `/usr/local/lib` and no `-L` is given
+  at all, the old one is used silently — the symptom is a fresh feature (the weak
+  `main`, the text tier) being reported as missing. Remove it or reinstall:
+  `sudo rm /usr/local/lib/libxsk.a`, then
+  `cmake --install ~/OpenGlass/libxsk/build --prefix ~/.local`.
+* **Install both halves or neither.** `cmake --install ~/OpenGlass/build` with
+  `-DXSK_DIR=…` installs `libxjgui.a`, `xjgui.pc` and `libxsk.a` together, which
+  is what makes `$(pkg-config --libs xsk)` the one correct line.
+
 ## The warning is not an error
 
 ```
