@@ -189,10 +189,18 @@ git push origin HEAD:main && git push gitee HEAD:main
 ## Building against it
 
 ```sh
-make XSK_XJGUI_DIR=../OpenGlass XSK_XJ380_DIR=../XJ380   # build
-sudo make install PREFIX=/usr/local                      # both archives + both .pc
-pkg-config --libs xsk    # -lxsk -lxjgui -lSM -lICE -lX11 -lXext
+make                        # finds the toolkit next door by itself
+make XSK_XJGUI_DIR=../Openglass XSK_XJ380_DIR=../XJ380   # or name it
+sudo make install           # both archives + both .pc files
+pkg-config --libs xsk       # -lxsk -lxjgui -lSM -lICE -lX11 -lXext
 ```
+
+With no `XSK_XJGUI_DIR`, a sibling `OpenGlass` / `Openglass` / `openglass`
+checkout is used, and the choice is printed. A path that exists only with
+different capitalisation is reported with the correct spelling instead of
+`add_subdirectory given source ... which is not an existing directory` — on a
+case-sensitive filesystem `../OpenGlass` and `../Openglass` are different
+places, which is the first thing that goes wrong.
 
 `make install` puts `libxjgui.a` next to `libxsk.a` no matter which repository is
 the top level; linking `-lxsk` alone cannot work, since the pixels come from the

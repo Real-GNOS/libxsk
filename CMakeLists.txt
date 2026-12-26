@@ -45,6 +45,60 @@ if(NOT TARGET xjgui)
     find_package(xjgui QUIET CONFIG)
 endif()
 
+# --- locating XJGUI ----------------------------------------------------------
+# A relative XSK_XJGUI_DIR is resolved against this tree, and a path that exists
+# only with different capitalisation is reported as such. add_subdirectory's own
+# "not an existing directory" reads like the checkout is missing, when in fact
+# ../OpenGlass and ../Openglass are two different directories on a case-sensitive
+# filesystem — which is exactly how this failed the first time it was used.
+if(XSK_XJGUI_DIR)
+    get_filename_component(_xsk_xjgui "${XSK_XJGUI_DIR}" ABSOLUTE)
+    if(NOT IS_DIRECTORY "${_xsk_xjgui}" OR NOT EXISTS "${_xsk_xjgui}/CMakeLists.txt")
+        get_filename_component(_xsk_parent "${_xsk_xjgui}" DIRECTORY)
+        get_filename_component(_xsk_want "${_xsk_xjgui}" NAME)
+        string(TOLOWER "${_xsk_want}" _xsk_want_lc)
+        set(_xsk_hint "")
+        file(GLOB _xsk_siblings LIST_DIRECTORIES true "${_xsk_parent}/*")
+        foreach(_xsk_dir ${_xsk_siblings})
+            if(IS_DIRECTORY "${_xsk_dir}" AND EXISTS "${_xsk_dir}/CMakeLists.txt")
+                get_filename_component(_xsk_name "${_xsk_dir}" NAME)
+                string(TOLOWER "${_xsk_name}" _xsk_name_lc)
+                if(_xsk_name_lc STREQUAL _xsk_want_lc)
+                    set(_xsk_hint "${_xsk_dir}")
+                endif()
+            endif()
+        endforeach()
+        if(_xsk_hint)
+            message(FATAL_ERROR
+                "XSK_XJGUI_DIR does not exist:\n"
+                "  ${_xsk_xjgui}\n"
+                "but this does, and the two differ only in case:\n"
+                "  ${_xsk_hint}\n"
+                "Use:\n"
+                "  make XSK_XJGUI_DIR=${_xsk_hint}")
+        endif()
+        message(FATAL_ERROR
+            "Not an XJGUI checkout (no CMakeLists.txt at\n"
+            "  ${_xsk_xjgui}\n"
+            "Point XSK_XJGUI_DIR at the OpenGlass tree, or install XJGUI.")
+    endif()
+    set(XSK_XJGUI_DIR "${_xsk_xjgui}")
+endif()
+
+# No explicit path: try a sibling checkout before falling back to a preinstalled
+# archive, so `make` works from a directory that sits next to the toolkit.
+if(NOT TARGET xjgui AND NOT XSK_XJGUI_DIR)
+    foreach(_xsk_guess OpenGlass Openglass openglass XJGUI xjgui)
+        if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../${_xsk_guess}"
+           AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../${_xsk_guess}/CMakeLists.txt")
+            set(XSK_XJGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../${_xsk_guess}"
+                CACHE PATH "XJGUI source tree (OpenGlass) to build against" FORCE)
+            message(STATUS "libxsk: found a sibling XJGUI checkout at ${XSK_XJGUI_DIR}")
+            break()
+        endif()
+    endforeach()
+endif()
+
 if(NOT TARGET xjgui AND XSK_XJGUI_DIR)
     set(XJGUI_BACKEND x11 CACHE STRING "" FORCE)
     set(XJGUI_BUILD_APPS OFF CACHE BOOL "" FORCE)
