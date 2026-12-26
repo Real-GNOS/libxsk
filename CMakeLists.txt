@@ -50,7 +50,13 @@ if(NOT TARGET xjgui AND XSK_XJGUI_DIR)
     set(XJGUI_BUILD_APPS OFF CACHE BOOL "" FORCE)
     set(XJGUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(XJGUI_BUILD_XSKKPI OFF CACHE BOOL "" FORCE)
+    # Install the toolkit as well. Building XJGUI here without its install rules
+    # would put only libxsk.a into the prefix, and every consumer would then fail
+    # with `undefined reference to xjgui::…` and no libxjgui.a to link against.
+    set(XJGUI_INSTALL ON CACHE BOOL "" FORCE)
     add_subdirectory(${XSK_XJGUI_DIR} ${CMAKE_CURRENT_BINARY_DIR}/_xjgui)
+    message(STATUS "libxsk: XJGUI is built from ${XSK_XJGUI_DIR}; "
+                   "`cmake --install` will install libxjgui.a and xjgui.pc too")
 endif()
 
 if(NOT TARGET xjgui)

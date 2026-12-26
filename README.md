@@ -185,3 +185,15 @@ with:
 ```sh
 git push origin HEAD:main && git push gitee HEAD:main
 ```
+
+## Building against it
+
+```sh
+make XSK_XJGUI_DIR=../OpenGlass XSK_XJ380_DIR=../XJ380   # build
+sudo make install PREFIX=/usr/local                      # both archives + both .pc
+pkg-config --libs xsk    # -lxsk -lxjgui -lSM -lICE -lX11 -lXext
+```
+
+`make install` puts `libxjgui.a` next to `libxsk.a` no matter which repository is
+the top level; linking `-lxsk` alone cannot work, since the pixels come from the
+toolkit's archive.

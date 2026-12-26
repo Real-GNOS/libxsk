@@ -103,9 +103,13 @@ Two traps worth knowing:
   `main`, the text tier) being reported as missing. Remove it or reinstall:
   `sudo rm /usr/local/lib/libxsk.a`, then
   `cmake --install ~/OpenGlass/libxsk/build --prefix ~/.local`.
-* **Install both halves or neither.** `cmake --install ~/OpenGlass/build` with
-  `-DXSK_DIR=…` installs `libxjgui.a`, `xjgui.pc` and `libxsk.a` together, which
-  is what makes `$(pkg-config --libs xsk)` the one correct line.
+* **Install both halves or neither.** `cmake --install` installs `libxjgui.a`,
+  `xjgui.pc`, `libxsk.a` and `xsk.pc` together, whichever tree is the top level —
+  from libxsk's own build tree (`-DXSK_XJGUI_DIR=…`) just as much as from
+  OpenGlass's (`-DXSK_DIR=…`). Older revisions only did it from OpenGlass, so a
+  `-DXSK_XJGUI_DIR` install left `/usr/local/lib/libxsk.a` sitting alone and every
+  consumer hit `undefined reference to xjgui::…` with no `libxjgui.a` to add.
+  Reinstalling picks the missing half up.
 
 ## Failure 4: `没有规则可制作目标"install"`
 
@@ -125,15 +129,23 @@ cmake --install build --prefix ~/.local     # what the generator actually wants
 make -C build install                        # same thing, via the build tree
 ```
 
-Both repositories also ship a thin root `Makefile` now, so the intuitive form
-works:
+Both repositories also ship a thin root `GNUmakefile`, so the intuitive form
+works — but its options are **make variables, not `-D` flags**:
 
 ```sh
-make                                        # configure (once) + build
-make install                                # -> ~/.local
-make install PREFIX=/usr/local
-make CMAKE_FLAGS="-DXSK_DIR=$PWD/libxsk"    # configure options, used once
+make                                        # configure + build
+make install                                # -> /usr/local
+make install PREFIX=~/.local
+make XSK_XJGUI_DIR=../OpenGlass             # correct
+make XSK_XJGUI_DIR=../OpenGlass XSK_XJ380_DIR=../XJ380
+
+make -DXSK_XJGUI_DIR=../OpenGlass           # WRONG: make eats -D itself
+make: 不适用的选项 -- D
 ```
+
+`make -D…` cannot be intercepted: `-D` is parsed by make before any rule runs, so
+the wrapper never sees it. `make CMAKE_FLAGS="-DXSK_XJGUI_DIR=…"` is also
+accepted for people who prefer passing CMake syntax through unchanged.
 
 Installing the toolkit with the layer attached installs all four halves in one
 step: `libxjgui.a`, `libxsk.a`, `xjgui.pc` and `xsk.pc`. After that,

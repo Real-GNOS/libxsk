@@ -7,5 +7,5 @@ Name: xsk
 Description: XJ380 xapi_* application API on Linux syscalls (XSKKPI)
 Version: @PROJECT_VERSION@
 Requires: xjgui
-Libs: -L${libdir} -lxsk
+Libs: -lxsk
 Cflags: -I${includedir}

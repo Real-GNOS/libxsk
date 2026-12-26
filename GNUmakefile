@@ -5,29 +5,53 @@
 # This file is named GNUmakefile on purpose. GNU make reads it before Makefile,
 # and CMake never generates that name, so a stray `cmake .` cannot replace it.
 #
-#   make                     configure (if needed) and build
-#   make install             install to $(PREFIX), default ~/.local
-#   make test                run the self-tests
-#   make CMAKE_FLAGS=...     pass extra -D options to the configure step
+#   make                                  configure and build
+#   make install                          install to $(PREFIX), default /usr/local
+#   make test                             run the self-tests
 #
-# The build tree is where the libraries land (libxsk.a in $(BUILD_DIR), libxjgui.a
-# in the toolkit's own build tree), which is what a hand-written link line needs
-# via -L.
+# Configure options are make variables, not -D flags. `make -DXSK_XJGUI_DIR=…` is
+# a *make* option and dies with "不适用的选项 -- D"; write it without the -D:
+#
+#   make XSK_XJGUI_DIR=../OpenGlass
+#   make XSK_XJGUI_DIR=../OpenGlass XSK_XJ380_DIR=../XJ380
+#   make CMAKE_FLAGS="-DXSK_XJGUI_DIR=../OpenGlass"     # also accepted
+#
+# The build tree is where the archives land: libxsk.a in $(BUILD_DIR), libxjgui.a
+# in $(BUILD_DIR)/_xjgui. A hand-written link line reaches them with -L.
 
 BUILD_DIR ?= build
-PREFIX ?= $(HOME)/.local
+PREFIX ?= /usr/local
 CMAKE ?= cmake
 CMAKE_FLAGS ?=
+
+# Forwarded to CMake when set on the command line, so `make XSK_XJGUI_DIR=…`
+# works instead of forcing people to learn CMAKE_FLAGS.
+XSK_XJGUI_DIR ?=
+XSK_XJ380_DIR ?=
+XSK_BUILD_TESTS ?=
+XSK_BUILD_DEMOS ?=
+
+DEFS := $(if $(XSK_XJGUI_DIR),-DXSK_XJGUI_DIR=$(XSK_XJGUI_DIR)) \
+        $(if $(XSK_XJ380_DIR),-DXSK_XJ380_DIR=$(XSK_XJ380_DIR)) \
+        $(if $(XSK_BUILD_TESTS),-DXSK_BUILD_TESTS=$(XSK_BUILD_TESTS)) \
+        $(if $(XSK_BUILD_DEMOS),-DXSK_BUILD_DEMOS=$(XSK_BUILD_DEMOS))
 
 .PHONY: all configure install test clean
 
 all: configure
 	@$(MAKE) --no-print-directory -C $(BUILD_DIR)
 
+# Always re-run: CMake caches, so this costs a fraction of a second and means a
+# changed XSK_XJGUI_DIR takes effect instead of being silently ignored.
 configure:
-	@test -f $(BUILD_DIR)/CMakeCache.txt || \
-		$(CMAKE) -S . -B $(BUILD_DIR) $(CMAKE_FLAGS)
+	@$(CMAKE) -S . -B $(BUILD_DIR) $(DEFS) $(CMAKE_FLAGS) >/dev/null || \
+		(echo "--- configure failed, re-running verbosely:"; \
+		 $(CMAKE) -S . -B $(BUILD_DIR) $(DEFS) $(CMAKE_FLAGS); exit 1)
 
+# Installs whatever this build configured: libxsk.a, its headers and xsk.pc, plus
+# libxjgui.a and xjgui.pc when XJGUI was built from XSK_XJGUI_DIR. Both archives
+# must reach the prefix — a lone libxsk.a leaves every `xjgui::` symbol undefined
+# at the consumer's link step, and the message points at the wrong repository.
 install: all
 	@$(CMAKE) --install $(BUILD_DIR) --prefix $(PREFIX)
 
