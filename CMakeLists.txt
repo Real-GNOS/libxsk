@@ -64,7 +64,8 @@ add_library(xsk STATIC
     src/notify.cpp
     src/xapi_c.cpp
     src/x3.cpp
-    src/i18n.cpp)
+    src/i18n.cpp
+    src/mangled_main.cpp)
 # A ported application keeps XJ380's translated labels: the catalogs live in
 # the tree's translations/ directory, so point the loader at it by default.
 # XJ380's own faces keep a ported layout's pixel dimensions (text is drawn at
@@ -91,12 +92,8 @@ install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 # pkg-config: static archives mean the consumer must also link XJGUI's own
 # window-system libraries, so they are published here rather than left implicit.
-set(XSK_PC_SYSTEM_LIBS "")
-if(XJGUI_BACKEND STREQUAL "x11")
-    foreach(lib ${X11_LIBRARIES})
-        string(APPEND XSK_PC_SYSTEM_LIBS " ${lib}")
-    endforeach()
-endif()
+# The pc file depends on xjgui for the toolkit itself and its X11 system
+# libraries, so nothing about X11 is duplicated here; see xjgui.pc.
 configure_file(cmake/xsk.pc.in ${CMAKE_CURRENT_BINARY_DIR}/xsk.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/xsk.pc
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)

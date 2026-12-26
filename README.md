@@ -104,6 +104,23 @@ DISPLAY=:0 ./build/apps/xj380/xj380-calendar
 DISPLAY=:0 ./build/apps/xj380/xj380-taskmgr
 ```
 
+### Linking by hand
+
+`libxsk.a` is the ABI layer; the pixels come from `libxjgui.a`, and both are
+static archives, so order and the X11 system libraries matter:
+
+```sh
+g++ taskmgr.o -o taskmgr -L…/libxsk/build -L…/openglass/build \
+    -lxsk -lxjgui -lX11 -lXext
+# or: $(pkg-config --libs xsk)
+```
+
+`undefined reference to main` on programs such as `taskmgr` is expected and
+already handled: they declare their entry point as `_Z4mainiPPcS0_` for XJ380's
+crt, and libxsk ships a weak forwarding `main` that is only pulled in when
+nothing else defines one. See `docs/LINKING.md` — it covers both common link
+failures, the `-Wwritable-strings` warning, and the runtime resource paths.
+
 See `docs/X3-TEXT.md` for the text tier (metrics, clipping, font choice,
 catalogs) and `docs/XSKKPI.md` for the syscall demultiplexer.
 
