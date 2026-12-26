@@ -50,7 +50,7 @@ make -C build -j8
 ```
 
 The artefact is **`libxsk.a`** (CMake target `xsk`; `xskkpi` is kept as an alias),
-plus `build/apps/xskkpi-demo` and `build/tests/{xskkpi_selftest,xsk_header_compat}`.
+plus `build/bin/xskkpi-demo` and `build/bin/{xskkpi_selftest,xsk_header_compat}`.
 
 An application links `-lxsk` and is done:
 
@@ -220,7 +220,7 @@ in its shell, while here the application has to draw one — the ABI needs
 ```sh
 ./build/tests/xskkpi_selftest          # no display required
 Xvfb :17 -screen 0 1024x768x24 &
-DISPLAY=:17 ./build/apps/xskkpi-demo   # then click / press q
+DISPLAY=:17 ./build/bin/xskkpi-demo   # then click / press q
 ```
 
 The self-test asserts both halves of the demultiplexer: `enter_syscall(39)` equals

@@ -8,7 +8,26 @@
 # use pkg-config ("xsk").
 
 cmake_minimum_required(VERSION 3.16)
+
+# In-source configure puts executables beside source directories of the same
+# name (apps/xsk-demo is both), where the link step then fails with "cannot open
+# output file xsk-demo: is a directory", and it scatters CMakeCache.txt through
+# the checkout. Refuse and name the supported command instead.
+if(CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
+    message(FATAL_ERROR
+        "Refusing to configure inside the source tree.\n"
+        "Use an out-of-source build directory:\n"
+        "  rm -f CMakeCache.txt Makefile cmake_install.cmake && rm -rf CMakeFiles\n"
+        "  cmake -S . -B build && make -C build\n"
+        "or simply: make            (the root GNUmakefile does this)")
+endif()
+
 project(xsk VERSION 1.0.0 LANGUAGES C CXX)
+
+# Standalone: executables in <build>/bin. As a subproject the parent decides.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

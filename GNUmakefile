@@ -2,6 +2,9 @@
 # behave the way people expect in a checkout. CMake remains the source of truth:
 # every target here just calls it.
 #
+# This file is named GNUmakefile on purpose. GNU make reads it before Makefile,
+# and CMake never generates that name, so a stray `cmake .` cannot replace it.
+#
 #   make                     configure (if needed) and build
 #   make install             install to $(PREFIX), default ~/.local
 #   make test                run the self-tests

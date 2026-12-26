@@ -100,8 +100,8 @@ XJ380's own GUI programs compile and run against libxsk **without a single edit*
 ```sh
 cmake -S . -B build -DXSK_XJGUI_DIR=../openglass -DXSK_XJ380_DIR=../XJ380
 make -C build -j8
-DISPLAY=:0 ./build/apps/xj380/xj380-calendar
-DISPLAY=:0 ./build/apps/xj380/xj380-taskmgr
+DISPLAY=:0 ./build/bin/xj380-calendar
+DISPLAY=:0 ./build/bin/xj380-taskmgr
 ```
 
 ### Build and install
@@ -112,8 +112,15 @@ make install         # ~/.local (PREFIX=... to change)
 make test
 ```
 
-`make`/`make install` are thin wrappers over CMake; `cmake --install build` is
-equivalent. Installing the toolkit with `-DXSK_DIR=…libxsk` installs `libxjgui.a`,
+`make`/`make install` are thin wrappers over CMake (the file is `GNUmakefile`,
+which make reads first and CMake never overwrites); `cmake --install build` is
+equivalent. Executables land in `build/bin/`, and linking uses the archives at
+`build/libxsk.a`.
+
+Do **not** configure in the source tree (`cmake .`). The top-level CMakeLists
+refuses it: `apps/xsk-demo` is both a source directory and a target name, so the
+link step would fail with `cannot open output file xsk-demo: is a directory`, and
+`CMakeCache.txt` would be scattered through the checkout. Installing the toolkit with `-DXSK_DIR=…libxsk` installs `libxjgui.a`,
 `libxsk.a` and both `.pc` files together.
 
 ### Linking by hand
