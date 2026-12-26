@@ -29,6 +29,12 @@ uint64_t notify_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 void notify_pump();
 uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                   uint64_t a6);
+// XAPI picture numbers: decode through XJGUI's image layer and blend.
+bool picture_size(const char* path, uint32_t* w, uint32_t* h);
+uint64_t draw_picture(uint64_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                      const char* path);
+uint64_t load_picture(void* buffer, uint32_t w, uint32_t h, const char* path);
+
 // XAPI_TEXT_LAYOUT (7504): measure / draw / caret against the XJGUI font.
 uint64_t text_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                    uint64_t a6);

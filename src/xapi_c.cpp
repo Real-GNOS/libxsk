@@ -208,6 +208,36 @@ void xapi_DrawSWText(HDLE handle, uint32_t x, uint32_t y, char* str, uint32_t co
 // xapi_CalcTextWidth lives in text.cpp: it answers through the same text ABI
 // the layout helpers use, so width and rasterization can never disagree.
 
+// --- pictures -------------------------------------------------------------
+// xapi_DrawBMP / DrawPNG / DrawPicture differ only in which decoder XJ380's
+// kernel would have picked; here one image layer answers all three.
+
+void xapi_DrawBMP(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                  char* path) {
+    enter_syscall(XAPI_DRAW_BMP, (uint64_t)handle, x, y, width, height, (uint64_t)path);
+}
+
+void xapi_DrawPNG(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                  char* path) {
+    enter_syscall(XAPI_DRAW_PNG, (uint64_t)handle, x, y, width, height, (uint64_t)path);
+}
+
+void xapi_DrawPicture(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                      char* path) {
+    enter_syscall(XAPI_DRAW_PICTURE, (uint64_t)handle, x, y, width, height, (uint64_t)path);
+}
+
+bool xapi_LoadPicture(XCOLORA* buffer, uint32_t width, uint32_t height, char* path) {
+    return enter_syscall(XAPI_LOAD_PICTURE, (uint64_t)buffer, width, height, (uint64_t)path, 0,
+                         0) == 0;
+}
+
+void xapi_GetPicSize(uint32_t* width, uint32_t* height, char* path) {
+    if (width) *width = 0;
+    if (height) *height = 0;
+    enter_syscall(XAPI_GET_PIC_SIZE, (uint64_t)width, (uint64_t)height, (uint64_t)path, 0, 0, 0);
+}
+
 // --- surfaces -------------------------------------------------------------
 
 void xapi_ReadBuffer(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,

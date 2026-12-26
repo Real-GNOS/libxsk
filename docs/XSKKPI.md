@@ -205,7 +205,7 @@ All of these return `-ENOSYS` and increment `stats().unsupported`:
 | Power / user / session | `POWER_ACTION`, `USER_*`, `SEND_APP_MSG` |
 | IME | `7474..7485` |
 | Animations | `7487..7490` |
-| Image formats | `DRAW_BMP/PNG/SVG/FA`, `DRAW_PICTURE`, `GET_PIC_SIZE`, `LOAD_PICTURE` |
+| Image formats | `DRAW_SVG 7446`, `DRAW_FA 7447` (raster BMP/PNG and `DRAW_PICTURE`/`GET_PIC_SIZE`/`LOAD_PICTURE` *are* implemented) |
 | Screen capture | `CAPTURE_SCREEN 7473` |
 | Right-button menus | `REG_RB_MENU`, `URG_RB_MENU` — a context menu is the app's own drawing today |
 | Rights & permissions | `LIFT/GET/REQUEST_PERMISSIONS`, `SPAWN_INHERITED`, `QUERY/REQUEST_FILE_ACCESS`, `REQUEST_SPECIAL_PERMISSION` |

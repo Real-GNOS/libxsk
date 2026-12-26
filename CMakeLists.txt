@@ -54,6 +54,12 @@ if(NOT TARGET xjgui AND XSK_XJGUI_DIR)
 endif()
 
 if(NOT TARGET xjgui)
+    # A preinstalled libxjgui.a found through the default search path. It is a
+    # static archive whose platform layer calls Xlib directly, so whoever links
+    # against it must also link X11, Xext (XShape lives there), SM and ICE — the
+    # same set xjgui.pc publishes. Without them every X* symbol comes back
+    # undefined, and the failure points at libxjgui.a rather than at the missing
+    # -l flags.
     find_library(XJGUI_LIBRARY NAMES xjgui)
     find_path(XJGUI_INCLUDE_DIR NAMES xjgui/xjgui.h)
     if(XJGUI_LIBRARY AND XJGUI_INCLUDE_DIR)
@@ -61,6 +67,30 @@ if(NOT TARGET xjgui)
         set_target_properties(xjgui PROPERTIES
             IMPORTED_LOCATION ${XJGUI_LIBRARY}
             INTERFACE_INCLUDE_DIRECTORIES ${XJGUI_INCLUDE_DIR})
+        message(STATUS "libxsk: using preinstalled XJGUI ${XJGUI_LIBRARY}")
+
+        find_package(X11 REQUIRED)
+        set(XJGUI_SYSTEM_LIBS ${X11_X11_LIB} ${X11_Xext_LIB})
+        find_library(SM_LIBRARY NAMES SM)
+        find_library(ICE_LIBRARY NAMES ICE)
+        if(SM_LIBRARY)
+            list(APPEND XJGUI_SYSTEM_LIBS ${SM_LIBRARY})
+        endif()
+        if(ICE_LIBRARY)
+            list(APPEND XJGUI_SYSTEM_LIBS ${ICE_LIBRARY})
+        endif()
+        set_target_properties(xjgui PROPERTIES
+            INTERFACE_LINK_LIBRARIES "${XJGUI_SYSTEM_LIBS};${CMAKE_DL_LIBS}")
+
+        # The archive may predate this checkout. Say so once, loudly enough to
+        # notice, instead of letting a stale copy answer for the source tree.
+        if(XSK_XJGUI_DIR)
+            message(WARNING
+                "Both XSK_XJGUI_DIR and a preinstalled libxjgui were available; "
+                "the source tree is preferred but the preinstalled copy at "
+                "${XJGUI_LIBRARY} takes part in the link search. Remove it if it "
+                "is stale (it hides newer symbols).")
+        endif()
     endif()
 endif()
 
@@ -79,6 +109,7 @@ add_library(xsk STATIC
     src/proc.cpp
     src/sys.cpp
     src/gui.cpp
+    src/picture.cpp
     src/text.cpp
     src/notify.cpp
     src/xapi_c.cpp

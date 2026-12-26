@@ -456,6 +456,26 @@ void xapi_DrawText(HDLE handle, uint32_t x, uint32_t y, char* str, uint32_t size
 void xapi_DrawSWText(HDLE handle, uint32_t x, uint32_t y, char* str, uint32_t color);
 uint64_t xapi_CalcTextWidth(char* str, uint32_t size);
 
+// pictures (XJ380 4-3)
+//
+// XCOLORA is R,G,B,A in memory, byte for byte the layout of an RGBA8888
+// Pixmap, which is why xapi_LoadPicture can hand a buffer straight to a caller.
+typedef struct XCOLORA {
+    uint8_t Red;
+    uint8_t Green;
+    uint8_t Blue;
+    uint8_t Alpha;
+} XCOLORA;
+
+void xapi_DrawBMP(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                  char* path);
+void xapi_DrawPNG(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                  char* path);
+void xapi_DrawPicture(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                      char* path);
+bool xapi_LoadPicture(XCOLORA* buffer, uint32_t width, uint32_t height, char* path);
+void xapi_GetPicSize(uint32_t* width, uint32_t* height, char* path);
+
 // --- XJ380's key names ------------------------------------------------------
 //
 // A non-printable key arrives as MSG_SPCHAR with hData set to one of these; the

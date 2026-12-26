@@ -76,6 +76,7 @@ ccompat_demo.exit
 | text input boxes | `PUT/GET/DEL_TEXT_INBOX` | an editable control: 24 px tall, width 180 default / 24 min, 255-byte buffer, cursor, horizontal scroll; a focused field owns keystrokes |
 | window control | `WINDOW_CONTROL` | `QUERY` reports client decoration only; capability probes return 0; unimplementable ops return `-ENOTSUP` |
 | notifications | `NOTIFY_SEND`, `NOTIFY_SET_PROCOR`, `SEND_APP_MSG` | `notify-send` (libnotify), else `gdbus` + `org.freedesktop.Notifications`; actions come back as `XApiNotifyPrcor` |
+| pictures | `DRAW_PNG`, `DRAW_BMP`, `DRAW_PICTURE`, `GET_PIC_SIZE`, `LOAD_PICTURE` | XJGUI's `image.h` (stb_image + stb_image_resize): decode, scale to the rectangle the caller asked for, straight-alpha blend; `LOAD_PICTURE` fills a caller-owned `XCOLORA[]` (`32 bpp`, RGBA byte order) |
 
 ## Honest gaps
 
@@ -85,8 +86,20 @@ ccompat_demo.exit
   `xtext_layout.h`, `xpaint.h`, `ime_utf8.h`, `xpermissions.h`. Those are the X3
   drawing/IME/permission tier, not the syscall ABI: they are the next layer, not
   part of this one. Console-tier and `xapi`-tier programs need no edit today.
-* `FILE_DIALOG`, power actions, user login/OOBE, IME, animations, image formats,
+* `FILE_DIALOG`, power actions, user login/OOBE, IME, animations, `DRAW_SVG`/`DRAW_FA`,
   screen capture, right-button menus: `-ENOSYS`, counted.
+
+### Pictures: the rectangle is the size
+
+`xapi_DrawPNG`/`DrawBMP`/`DrawPicture` take `(x, y, width, height)` and the image is
+**always scaled to that rectangle** — XJ380 never draws at native size, and neither
+does this layer. `xapi_GetPicSize` is how a program asks for the native size first;
+`xapi_LoadPicture` hands back decoded pixels (`width * height` `XCOLORA`, i.e.
+RGBA8888) so a program can keep one decode and re-blend it itself.
+
+`apps/xsk-picture-demo` exercises all five against `resources/icons`: one icon at
+three scales, a 300×300 panel drawn into 96×96, and a `LOAD_PICTURE` buffer
+re-plotted point by point to prove the bytes really land.
 
 ## What works today
 

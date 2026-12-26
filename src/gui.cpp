@@ -69,7 +69,15 @@ WindowState* state_of(uint64_t handle) {
 
 Pixmap* canvas_of(uint64_t handle) {
     WindowState* st = state_of(handle);
-    return st && st->win ? &st->win->canvas() : nullptr;
+    if (!st || !st->win) return nullptr;
+    // Every drawing call reaches the canvas through here, and a window is only
+    // repainted when it is dirty. XJ380's kernel paints the sheet immediately and
+    // the compositor picks it up; XJGUI keeps a backing pixmap and presents on
+    // dirty, so painting without marking leaves a black window. Marking here
+    // covers all of them — drawing primitives, text and pictures alike — instead
+    // of repeating it in every case.
+    st->win->mark_dirty();
+    return &st->win->canvas();
 }
 
 void deliver(WindowState* st, uint64_t type, uint64_t hi, uint64_t lo) {
@@ -332,9 +340,32 @@ uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4
                 color = a5;
             }
             if (!str_p) return fail(EINVAL);
-            ui_font()->render_text(*c, x, y, (const char*)str_p, color_arg(color),
-                                               (int)size);
-            return 0;
+            // One text path only. These three calls used to rasterize through
+            // Font::render_text, which walks glyphs differently from the X3 text
+            // layer that measure(), the layout helpers and every ported program
+            // use — and in practice produced no pixels at all. Routing them
+            // through the same layer means a label's width and its ink agree no
+            // matter which of the 7402/7414/7415 entry points drew it.
+            (void)c;
+            // Build the request here rather than through xapi_DrawTextEx: that
+            // wrapper rewrites the colour as (c>>8)|(c<<24), which mangles an
+            // XJ380 0xRRGGBB value. The text layer itself takes 0xAARRGGBB and
+            // converts it once, so hand it that.
+            XTextRequest req = {};
+            req.size = sizeof(req);
+            req.version = XTEXT_VERSION;
+            req.operation = XTEXT_DRAW;
+            req.handle = a1;
+            req.text = str_p;
+            req.style.font = XTEXT_FONT_UI;
+            req.style.size = (uint32_t)size;
+            req.style.unit = XTEXT_SIZE_NATIVE;
+            req.style.anchor = XTEXT_ANCHOR_REFERENCE;
+            req.style.reference = XTEXT_REFERENCE_AUTO;
+            req.x = x;
+            req.y = y;
+            req.color = 0xFF000000u | ((uint32_t)color & 0xFFFFFFu);
+            return text_call(XAPI_TEXT_LAYOUT, (uint64_t)&req, 0, 0, 0, 0, 0);
         }
         case XAPI_CALC_TEXT_WIDTH: {
             if (!a1) return fail(EINVAL);
@@ -529,6 +560,33 @@ uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4
                 if (k.id == a2) k.position = (int)(a3 > 100 ? 100 : a3);
             return 0;
         }
+        case XAPI_DRAW_BMP:
+        case XAPI_DRAW_PNG:
+        case XAPI_DRAW_PICTURE: {
+            // (handle, x, y, width, height, path) — the destination rectangle is
+            // part of the contract, so the picture is always scaled into it.
+            if (!a6) return fail(EINVAL);
+            return draw_picture(a1, (uint32_t)a2, (uint32_t)a3, (uint32_t)a4, (uint32_t)a5,
+                                (const char*)a6);
+        }
+        case XAPI_GET_PIC_SIZE: {
+            // (uint32_t* w, uint32_t* h, path)
+            if (!a3) return fail(EINVAL);
+            uint32_t w = 0, h = 0;
+            if (!picture_size((const char*)a3, &w, &h)) {
+                if (a1) *(uint32_t*)a1 = 0;
+                if (a2) *(uint32_t*)a2 = 0;
+                return fail(ENOENT);
+            }
+            if (a1) *(uint32_t*)a1 = w;
+            if (a2) *(uint32_t*)a2 = h;
+            return 0;
+        }
+        case XAPI_LOAD_PICTURE: {
+            // (XCOLORA* buffer, width, height, path)
+            if (!a1) return fail(EINVAL);
+            return load_picture((void*)a1, (uint32_t)a2, (uint32_t)a3, (const char*)a4);
+        }
         case XAPI_CAPTURE_SCREEN: {
             // The XJGUI desktop can be captured, but a single process (this one)
             // does not own the screen: return ENOSYS rather than a wrong picture.
@@ -615,6 +673,12 @@ int pump() {
             }
         }
     }
+    // XJ380's kernel draws straight onto the sheet, so an application never asks
+    // for its window to be shown: drawing is visible by definition. XJGUI keeps a
+    // backing pixmap and only puts it on screen when asked, so every pump ends by
+    // presenting. Without this a program that only draws and waits — no widgets,
+    // no input — paints into memory forever and the window stays black.
+    present_all();
     return delivered;
 }
 
