@@ -171,3 +171,17 @@ docs/XSKKPI.md  the design notes: ABI facts, pitfalls, gap table
 
 Apache-2.0. Portions derive from XJ380 (`XINGJI Interactive Software`) and
 XJGUI/OpenGlass (`Real-GNOS`); see `NOTICE`.
+
+## Mirrors
+
+| Remote | URL |
+|---|---|
+| GitHub (canonical) | https://github.com/Real-GNOS/libxsk |
+| Gitee (mirror) | https://gitee.com/yajn-yin/libxsk |
+
+`main` is pushed to both; a release is only tagged once the two agree. Push both
+with:
+
+```sh
+git push origin HEAD:main && git push gitee HEAD:main
+```
