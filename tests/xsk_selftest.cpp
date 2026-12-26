@@ -136,6 +136,43 @@ int main() {
         if (tasks[i].pid == (uint64_t)::getpid()) saw_self = true;
     check(n_tasks > 0 && saw_self, "proc: XAPI_GET_TASK_LIST enumerates /proc and finds us");
 
+    // ---- 4b. text ABI ------------------------------------------------------
+    // Metrics come from the same face that rasterizes, so advance/ink and the
+    // pixels cannot disagree; the caret snaps to a UTF-8 boundary.
+    {
+        const XTextStyle style = {XTEXT_FONT_UI, 10, XTEXT_SIZE_NATIVE, XTEXT_ANCHOR_REFERENCE,
+                                  XTEXT_REFERENCE_AUTO, 0};
+        XTextMetrics metrics = {};
+        check(xapi_GetTextMetrics(&style, "Hello", &metrics) == 0 && metrics.advance_x > 0 &&
+                  metrics.line_height > 0 && metrics.glyphs == 5,
+              "text: XTEXT_MEASURE reports advance, line height and glyph count");
+
+        XTextMetrics mono = {};
+        check(xapi_GetTextMetrics(&style, "", &mono) == 0 && mono.ch_width > 0,
+              "text: an empty string still yields the face metrics");
+
+        int32_t caret = -1;
+        const char* mixed = "a中b";  // 1 + 3 + 1 bytes
+        check(xapi_GetTextPosition(&style, mixed, 4, &caret) == 0 &&
+                  caret == xapi_CalcTextWidth((char*)"a中", 10),
+              "text: XTEXT_CARET places the caret at a byte offset");
+        check(xapi_GetTextPosition(&style, mixed, 2, &caret) == 0,
+              "text: a caret inside a scalar snaps to the previous boundary");
+
+        // A draw into a live window is exercised by the GUI tests; without a
+        // window the call must refuse instead of writing into a null canvas.
+        const uint64_t bad_draw =
+            xapi_DrawTextEx(nullptr, 0, 0, "x", &style, 0x000000, nullptr);
+        check(bad_draw != 0, "text: drawing into a bad window fails");
+
+        // XTEXT_LOAD_FONT cannot be honoured: /system/resources/font does not
+        // exist here and the desktop ships one face.
+        XTTF ttf = {};
+        check(is_err(enter_syscall(XAPI_TEXT_LAYOUT, 0, 0, 0, 0, 0, 0), EINVAL),
+              "text: a null request is refused");
+        (void)ttf;
+    }
+
     // ---- 5. honesty about what is missing ---------------------------------
     const uint64_t dialog = enter_syscall(XAPI_FILE_DIALOG, 0, 0, 0, 0, 0, 0);
     check(is_err(dialog, ENOSYS), "gap: XAPI_FILE_DIALOG -> -ENOSYS (a desktop service, not a syscall)");

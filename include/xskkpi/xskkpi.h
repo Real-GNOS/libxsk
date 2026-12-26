@@ -424,9 +424,26 @@ void xapi_SendAppMessage(char* title, char* text);
 // windows
 void xapi_CreateWindow(HDLE* handle, XWINDOW* xwin);
 void xapi_SetWindowTitle(HDLE handle, char* str);
+// XJ380 stores a per-window icon path; XJGUI has no icon slot, so this is
+// accepted and remembered (never fails, never draws).
+void xapi_SetIcon(HDLE handle, char* path);
 void xapi_CloseWindow(HDLE handle);
 void xapi_GetWindowSize(HDLE handle, uint64_t* width, uint64_t* height);
 void xapi_SetMsgProc(HDLE handle, MsgPrcor func);
+
+// XJ380's calendar/time record (user/xapi/include/xtuapi.h). Full year, months
+// 1..12, tm_wday 1..7 with Sunday == 1 -- applications index tables with these.
+typedef struct TimeType {
+    int tm_sec;
+    int tm_min;
+    int tm_hour;
+    int tm_mday;
+    int tm_mon;
+    int tm_year;
+    int tm_wday;
+    int tm_yday;
+    int tm_isdst;
+} TimeType;
 
 // drawing
 void xapi_DrawPoint(HDLE handle, uint32_t x, uint32_t y, uint32_t color);
@@ -438,6 +455,83 @@ void xapi_DrawCircle(HDLE handle, uint32_t x, uint32_t y, uint32_t radius, uint3
 void xapi_DrawText(HDLE handle, uint32_t x, uint32_t y, char* str, uint32_t size, uint32_t color);
 void xapi_DrawSWText(HDLE handle, uint32_t x, uint32_t y, char* str, uint32_t color);
 uint64_t xapi_CalcTextWidth(char* str, uint32_t size);
+
+// --- XJ380's key names ------------------------------------------------------
+//
+// A non-printable key arrives as MSG_SPCHAR with hData set to one of these; the
+// values are XJ380's, so an application's switch statement keeps working.
+enum XAPI_SPECIAL_KEY {
+    XKEY_ESC = 128,
+    XKEY_BACKSPACE,
+    XKEY_TAB,
+    XKEY_ENTER,
+    XKEY_CAPS,
+    XKEY_SHIFT,
+    XKEY_CTRL,
+    XKEY_ALT,
+    XKEY_SPACE,
+    XKEY_F1,
+    XKEY_F2,
+    XKEY_F3,
+    XKEY_F4,
+    XKEY_F5,
+    XKEY_F6,
+    XKEY_F7,
+    XKEY_F8,
+    XKEY_F9,
+    XKEY_F10,
+    XKEY_F11,
+    XKEY_F12,
+    XKEY_NUML,
+    XKEY_SCROLL,
+    XKEY_HOME,
+    XKEY_UP,
+    XKEY_PAGE_UP,
+    XKEY_LEFT,
+    XKEY_RIGHT,
+    XKEY_END,
+    XKEY_DOWN,
+    XKEY_PAGE_DOWN,
+    XKEY_INSERT,
+    XKEY_DELETE
+};
+
+// XJ380 spells the message-proc setter both ways.
+void SetMsgPrcor(HDLE handle, MsgPrcor func);
+
+// --- text (XJ380's product text ABI, XAPI_TEXT_LAYOUT 7504) ----------------
+//
+// One request struct covers measuring, drawing and caret placement, so the
+// metrics an application lays out with are the pixels that get rasterized.
+// XTextRect edges are exclusive; clip rectangles are honoured exactly.
+#include "xtext.h"
+
+typedef struct XTextRect {
+    int32_t x, y, width, height;
+} XTextRect;
+
+int64_t xapi_GetTextMetrics(const XTextStyle* style, const char* text, XTextMetrics* metrics);
+int64_t xapi_GetTextPosition(const XTextStyle* style, const char* text, uint32_t byte_offset,
+                             int32_t* position_x);
+int64_t xapi_DrawTextEx(HDLE handle, int32_t x, int32_t y, const char* text, const XTextStyle* style,
+                        uint32_t color, const XTextRect* clip);
+int64_t xapi_DrawTextBaseline(HDLE handle, int32_t x, int32_t y, const char* text,
+                              const XTextStyle* style, uint32_t color, const XTextRect* clip);
+// XJ380 keeps these three as void: they centre a label inside a rectangle and
+// shrink the requested size until it fits.
+void xapi_DrawTextTop(HDLE handle, int32_t x, int32_t y, char* text, uint32_t size, uint32_t color);
+void xapi_DrawMonoTextTop(HDLE handle, int32_t x, int32_t y, char* text, uint32_t color);
+void xapi_DrawTextInRect(HDLE handle, int32_t x, int32_t y, int32_t width, int32_t height, char* text,
+                         uint32_t size, uint32_t color);
+int64_t xapi_DrawTextLight(HDLE handle, int32_t x, int32_t y, const char* text, uint32_t size,
+                           uint32_t color);
+int64_t xapi_DrawTextBold(HDLE handle, int32_t x, int32_t y, const char* text, uint32_t size,
+                          uint32_t color);
+int64_t xapi_CalcTextWidthLight(const char* text, uint32_t size);
+int64_t xapi_CalcTextWidthBold(const char* text, uint32_t size);
+// Mono face at a fixed logical size, as the UI rows use it.
+int64_t xapi_DrawTextMono(HDLE handle, int32_t x, int32_t y, const char* text, uint32_t color);
+
 
 // surfaces
 void xapi_ReadBuffer(HDLE handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height,

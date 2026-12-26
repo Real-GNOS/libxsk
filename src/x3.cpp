@@ -43,21 +43,7 @@ int language_from_locale() {
 
 extern "C" {
 
-// --- i18n ------------------------------------------------------------------
-
-const char* xapi_Translate(int language, const char* key, const char* fallback) {
-    (void)language;
-    // No catalogs: XJ380's documented last resort is fallback, then the key.
-    if (fallback && *fallback) return fallback;
-    return key ? key : "";
-}
-
-int xapi_GetLanguage(void) { return language_from_locale(); }
-
-int xapi_GetLoginLanguage(const char* username) {
-    (void)username;  // no account database: the login language is the locale's
-    return language_from_locale();
-}
+// --- i18n: see src/i18n.cpp (catalog-backed xapi_Translate) -------------
 
 // --- console, spelled as XJ380 spells it -----------------------------------
 
@@ -182,6 +168,13 @@ int cmd_parse(const char* cmd_str, char** argv, char token) {
 void cmd_free(char** argv, int argc) {
     if (!argv) return;
     for (int i = 0; i < argc; ++i) std::free(argv[i]);
+}
+
+// --- krlibc numeric formatting -------------------------------------------
+
+void uint64_to_string(uint64_t num, char* buffer, int buffer_size) {
+    if (!buffer || buffer_size <= 0) return;
+    std::snprintf(buffer, (size_t)buffer_size, "%llu", (unsigned long long)num);
 }
 
 // --- files resolved through the xapi layer --------------------------------

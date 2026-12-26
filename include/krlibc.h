@@ -19,6 +19,9 @@
 extern "C" {
 #endif
 
+// XJ380 decimal formatter: its GUI code formats numbers with this, not printf.
+void uint64_to_string(uint64_t num, char* buffer, int buffer_size);
+
 // p1 + p2, allocating the result. The caller frees it.
 char* pathacat(char* p1, char* p2);
 

@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "xjgui/font.h"
+#include "xjgui/pixmap.h"
 #include "xskkpi/xskkpi.h"
 
 namespace xskkpi {
@@ -27,6 +29,15 @@ uint64_t notify_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 void notify_pump();
 uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                   uint64_t a6);
+// XAPI_TEXT_LAYOUT (7504): measure / draw / caret against the XJGUI font.
+uint64_t text_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                   uint64_t a6);
+
+namespace canvas { xjgui::Pixmap* canvas_of(uint64_t handle); }
+
+// The single UI face: XJ380's scalable text, used by every drawing path so
+// measure() and the rasterized pixels always agree.
+const xjgui::Font* ui_font();
 
 uint64_t enosys();
 

@@ -87,8 +87,8 @@ void draw_controls(WindowState* st, Pixmap& c) {
                 xjgui::kframe_rect(c, k.x, k.y, k.x + k.w - 1, k.y + k.h - 1,
                                    from_rgb(0xC7CCD4));
                 if (!k.text.empty()) {
-                    const int tw = xjgui::default_font()->measure(k.text.c_str(), 10);
-                    xjgui::default_font()->render_text(c, k.x + (k.w - tw) / 2,
+                    const int tw = ui_font()->measure(k.text.c_str(), 10);
+                    ui_font()->render_text(c, k.x + (k.w - tw) / 2,
                                                        k.y + (k.h - 14) / 2, k.text.c_str(), text,
                                                        10);
                 }
@@ -102,7 +102,7 @@ void draw_controls(WindowState* st, Pixmap& c) {
                 if (k.focused)
                     xjgui::kframe_rect(c, k.x + 1, k.y + 1, k.x + k.w - 2, k.y + k.h - 2, edge);
 
-                const xjgui::Font* font = xjgui::default_font();
+                const xjgui::Font* font = ui_font();
                 const int pad = 5;
                 const int inner = k.w - 2 * pad;
                 // Scroll so the cursor stays inside the field, which is how the
@@ -196,6 +196,8 @@ Control* control_at(WindowState* st, int x, int y) {
 }
 
 }  // namespace
+
+xjgui::Pixmap* canvas::canvas_of(uint64_t handle) { return ::xskkpi::detail::canvas_of(handle); }
 
 uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                   uint64_t a6) {
@@ -330,13 +332,13 @@ uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4
                 color = a5;
             }
             if (!str_p) return fail(EINVAL);
-            xjgui::default_font()->render_text(*c, x, y, (const char*)str_p, color_arg(color),
+            ui_font()->render_text(*c, x, y, (const char*)str_p, color_arg(color),
                                                (int)size);
             return 0;
         }
         case XAPI_CALC_TEXT_WIDTH: {
             if (!a1) return fail(EINVAL);
-            return (uint64_t)xjgui::default_font()->measure((const char*)a1, (int)a2);
+            return (uint64_t)ui_font()->measure((const char*)a1, (int)a2);
         }
         case XAPI_READBUFFER:
         case XAPI_READBUFFERA: {
@@ -378,7 +380,7 @@ uint64_t gui_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4
             if (!st) return fail(EINVAL);
             Control k{Control::Button, (int)a2, (int)a3, 0, 24, a4, ""};
             if (a5) k.text = (const char*)a5;
-            if (k.w == 0) k.w = a5 ? xjgui::default_font()->measure(k.text.c_str(), 10) + 24 : 80;
+            if (k.w == 0) k.w = a5 ? ui_font()->measure(k.text.c_str(), 10) + 24 : 80;
             st->controls.push_back(k);
             return 0;
         }

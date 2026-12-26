@@ -150,6 +150,13 @@ void xapi_CreateWindow(HDLE* handle, XWINDOW* xwin) {
     enter_syscall(XAPI_CREATE_WINDOW, (uint64_t)handle, (uint64_t)xwin, 0, 0, 0, 0);
 }
 
+// An icon is metadata for the shell, not a drawing operation: accept it so a
+// ported app does not branch, but the desktop owns window chrome here.
+void xapi_SetIcon(HDLE handle, char* path) {
+    (void)handle;
+    (void)path;
+}
+
 void xapi_SetWindowTitle(HDLE handle, char* str) {
     enter_syscall(XAPI_SET_WINDOW_TITLE, (uint64_t)handle, (uint64_t)str, 0, 0, 0, 0);
 }
@@ -163,6 +170,9 @@ void xapi_GetWindowSize(HDLE handle, uint64_t* width, uint64_t* height) {
 void xapi_SetMsgProc(HDLE handle, MsgPrcor func) {
     enter_syscall(XAPI_SET_MSH_PROCOR, (uint64_t)handle, (uint64_t)func, 0, 0, 0, 0);
 }
+
+// XJ380 exposes the setter under both spellings; apps in its tree call this one.
+void SetMsgPrcor(HDLE handle, MsgPrcor func) { xapi_SetMsgProc(handle, func); }
 
 // --- drawing --------------------------------------------------------------
 
@@ -195,9 +205,8 @@ void xapi_DrawSWText(HDLE handle, uint32_t x, uint32_t y, char* str, uint32_t co
                   color);
 }
 
-uint64_t xapi_CalcTextWidth(char* str, uint32_t size) {
-    return enter_syscall(XAPI_CALC_TEXT_WIDTH, (uint64_t)str, (uint64_t)size, 0, 0, 0, 0);
-}
+// xapi_CalcTextWidth lives in text.cpp: it answers through the same text ABI
+// the layout helpers use, so width and rasterization can never disagree.
 
 // --- surfaces -------------------------------------------------------------
 

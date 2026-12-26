@@ -60,9 +60,25 @@ add_library(xsk STATIC
     src/proc.cpp
     src/sys.cpp
     src/gui.cpp
+    src/text.cpp
     src/notify.cpp
     src/xapi_c.cpp
-    src/x3.cpp)
+    src/x3.cpp
+    src/i18n.cpp)
+# A ported application keeps XJ380's translated labels: the catalogs live in
+# the tree's translations/ directory, so point the loader at it by default.
+# XJ380's own faces keep a ported layout's pixel dimensions (text is drawn at
+# 2x the logical size). CJK falls back to the companion face.
+if(XSK_XJ380_DIR AND EXISTS ${XSK_XJ380_DIR}/font/ttf/XJ380F.ttf)
+    target_compile_definitions(xsk PRIVATE
+        XSK_TTF_DEFAULT="${XSK_XJ380_DIR}/font/ttf/XJ380F.ttf"
+        XSK_TTF_FALLBACK_DEFAULT="${XSK_XJ380_DIR}/font/ttf/XJ380C.ttf")
+endif()
+if(XSK_XJ380_DIR AND IS_DIRECTORY ${XSK_XJ380_DIR}/translations)
+    target_compile_definitions(xsk PRIVATE
+        XSK_I18N_DIR_DEFAULT="${XSK_XJ380_DIR}/translations")
+endif()
+
 target_include_directories(xsk PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>)
@@ -94,4 +110,7 @@ if(XSK_BUILD_TESTS)
 endif()
 if(XSK_BUILD_DEMOS)
     add_subdirectory(apps)
+endif()
+if(XSK_XJ380_DIR)
+    add_subdirectory(apps/xj380)
 endif()

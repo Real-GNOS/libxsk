@@ -64,11 +64,13 @@ uint64_t mono_ns() {
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
-// XJ380's GET_TIME_X fills a small record; the layout is documented in
-// docs/XSKKPI.md and mirrors what a XJ380 app reads: year, month, day, hour,
-// minute, second, weekday, milliseconds.
-struct XTimeX {
-    uint32_t year, month, day, hour, minute, second, weekday, millisecond;
+// XJ380's GET_TIME_X fills its own TimeType (user/xapi/include/xtuapi.h):
+// {tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday,
+//  tm_isdst}. It is a plain `int` record, the year is a full year, months run
+// 1..12 and tm_wday is 1..7 with Sunday == 1, so the fields cannot be
+// reordered or renumbered without breaking every app that prints a date.
+struct TimeType {
+    int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst;
 };
 
 }  // namespace
@@ -89,20 +91,21 @@ uint64_t sys_call(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t, u
             return mono_ns() / 1000000ULL;
         case XAPI_GET_TIME_NANO: return mono_ns();
         case XAPI_GET_TIME_X: {
-            XTimeX* out = (XTimeX*)a1;
+            TimeType* out = (TimeType*)a1;
             if (!out) return fail(EINVAL);
             struct timespec ts;
             clock_gettime(CLOCK_REALTIME, &ts);
             struct tm tm{};
             localtime_r(&ts.tv_sec, &tm);
-            out->year = (uint32_t)(tm.tm_year + 1900);
-            out->month = (uint32_t)(tm.tm_mon + 1);
-            out->day = (uint32_t)tm.tm_mday;
-            out->hour = (uint32_t)tm.tm_hour;
-            out->minute = (uint32_t)tm.tm_min;
-            out->second = (uint32_t)tm.tm_sec;
-            out->weekday = (uint32_t)tm.tm_wday;
-            out->millisecond = (uint32_t)(ts.tv_nsec / 1000000L);
+            out->tm_sec = tm.tm_sec;
+            out->tm_min = tm.tm_min;
+            out->tm_hour = tm.tm_hour;
+            out->tm_mday = tm.tm_mday;
+            out->tm_mon = tm.tm_mon + 1;
+            out->tm_year = tm.tm_year + 1900;
+            out->tm_wday = tm.tm_wday + 1;   // XJ380: Sunday == 1
+            out->tm_yday = tm.tm_yday;
+            out->tm_isdst = tm.tm_isdst;
             return 0;
         }
         case XAPI_FLUSH_TIME:

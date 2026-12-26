@@ -12,14 +12,17 @@
 #include <string.h>
 
 #include "x3api.h"
+#include "xi18n.h"
 
+// XJ380's authoritative numbering (docs/I18N.md, include/user/language.h).
+// The order is part of the persisted settings format, so it is not renumbered.
 #define XJ380_LANGUAGE_ZH_CN 0
 #define XJ380_LANGUAGE_EN_US 1
-#define XJ380_LANGUAGE_ZH_TW 2
-#define XJ380_LANGUAGE_JA_JP 3
-#define XJ380_LANGUAGE_KO_KR 4
-#define XJ380_LANGUAGE_RU_RU 5
-#define XJ380_LANGUAGE_ES_ES 6
+#define XJ380_LANGUAGE_ZH_MS 2
+#define XJ380_LANGUAGE_ZH_TW 3
+#define XJ380_LANGUAGE_JA_JP 4
+#define XJ380_LANGUAGE_FR 5
+#define XJ380_LANGUAGE_DE 6
 #define XJ380_LANGUAGE_COUNT 7
 
 #ifdef __cplusplus

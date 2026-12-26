@@ -88,6 +88,25 @@ ccompat_demo.exit
 * `FILE_DIALOG`, power actions, user login/OOBE, IME, animations, image formats,
   screen capture, right-button menus: `-ENOSYS`, counted.
 
+## What works today
+
+XJ380's own GUI programs compile and run against libxsk **without a single edit**:
+
+| Program | What it needs from the layer |
+| --- | --- |
+| `calendar` | text ABI (`XAPI_TEXT_LAYOUT`), i18n catalogs, `TimeType` |
+| `taskmgr` | text ABI, controls, `XAPI_GET_TASK_LIST`, `/proc` stats |
+
+```sh
+cmake -S . -B build -DXSK_XJGUI_DIR=../openglass -DXSK_XJ380_DIR=../XJ380
+make -C build -j8
+DISPLAY=:0 ./build/apps/xj380/xj380-calendar
+DISPLAY=:0 ./build/apps/xj380/xj380-taskmgr
+```
+
+See `docs/X3-TEXT.md` for the text tier (metrics, clipping, font choice,
+catalogs) and `docs/XSKKPI.md` for the syscall demultiplexer.
+
 ## Layout
 
 ```

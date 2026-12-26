@@ -110,6 +110,8 @@ uint64_t dispatch(uint64_t n, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4
     if (r != detail::enosys()) return r;
     r = detail::gui_call(n, a1, a2, a3, a4, a5, a6);
     if (r != detail::enosys()) return r;
+    r = detail::text_call(n, a1, a2, a3, a4, a5, a6);
+    if (r != detail::enosys()) return r;
     return detail::enosys();
 }
 
@@ -142,6 +144,7 @@ const char* number_name(uint64_t n) {
         case XAPI_GET_TIME: return "XAPI_GET_TIME";
         case XAPI_GET_CURRENT_USER: return "XAPI_GET_CURRENT_USER";
         case XAPI_GET_TIME_X: return "XAPI_GET_TIME_X";
+        case XAPI_TEXT_LAYOUT: return "XAPI_TEXT_LAYOUT";
         case XAPI_GET_CPU_MODEL: return "XAPI_GET_CPU_MODEL";
         case XAPI_GET_MEMORY_SIZE: return "XAPI_GET_MEMORY_SIZE";
         case XAPI_GET_TIME_NANO: return "XAPI_GET_TIME_NANO";
